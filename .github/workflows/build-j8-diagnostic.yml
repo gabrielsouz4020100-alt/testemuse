@@ -1,0 +1,36 @@
+name: Build Muse J8 Bluetooth Diagnostic
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/j8diagnostic/**'
+      - '.github/workflows/build-j8-diagnostic.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: latest
+          packages: 'platforms;android-36 build-tools;35.0.0'
+      - name: Build and verify the diagnostic APK
+        run: |
+          bash android/musegadgetstest/gradlew -p android/j8diagnostic assembleDebug --no-daemon
+          apk=$(find android/j8diagnostic/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          cp "$apk" "$RUNNER_TEMP/Muse-J8-Diagnostico.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Muse-J8-Diagnostico
+          path: ${{ runner.temp }}/Muse-J8-Diagnostico.apk
+          if-no-files-found: error
