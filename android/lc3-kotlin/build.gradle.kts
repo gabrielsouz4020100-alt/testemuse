@@ -14,6 +14,7 @@
 
 // lc3-kotlin: LC3 encoder and decoder in pure Kotlin (JVM). No Android dependency and, as built here, no Kotlin
 // runtime dependency either: the jar only uses the JDK.
+// Adapted for Samsung Galaxy J8 Prime (Android 8.1/API 27) - JVM target 1.8
 
 plugins {
     kotlin("jvm") version "2.1.21"
@@ -24,13 +25,13 @@ group = "com.musegadgets"
 version = "1.0.0"
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
 }
 
 kotlin {
     compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
         // Without these the jar would call kotlin.jvm.internal.Intrinsics on every public entry point.
         freeCompilerArgs.addAll("-Xno-param-assertions", "-Xno-call-assertions", "-Xno-receiver-assertions")
     }

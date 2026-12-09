@@ -15,36 +15,57 @@ See the License for the specific language governing permissions and
 limitations under the License.
 -->
 <!-- Muse Gadgets Test: streams the phone's camera to a Muse gadget's display over
-     Wi-Fi (protocols/VIDEO.md). A sample app. -->
+     Wi-Fi (protocols/VIDEO.md) and BLE (protocols/mgcommands.h). A sample app.
+     Adapted for Samsung Galaxy J8 Prime (Android 8.1/API 27). -->
 <!-- Package, versions and SDK levels: build.gradle.kts (build.sh passes the same to aapt2). -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Hardware features -->
     <uses-feature android:name="android.hardware.camera.any" android:required="true" />
     <uses-feature android:name="android.hardware.wifi" android:required="true" />
-
-    <uses-permission android:name="android.permission.CAMERA" />
-    <!-- Bench: the phone's own mic, to measure a gadget's speaker (the rec_secs extra). -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- musegadgets BLE (GadgetLink) -->
+    <!-- BLE is optional - app works over Wi-Fi without it -->
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
-        android:usesPermissionFlags="neverForLocation" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <!-- The stream goes over TCP on the local network; mDNS finds the gadget. -->
+
+    <!-- Permissions - always required -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!-- BLE permissions - conditional on API 31+ (Android 12+) -->
+    <!-- On API 27-30, legacy BLUETOOTH/BLUETOOTH_ADMIN are used instead -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="31" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"
+        tools:targetApi="31" />
+    <!-- Legacy permissions for API < 31 -->
+    <uses-permission android:name="android.permission.BLUETOOTH"
+        tools:targetApi="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"
+        tools:targetApi="30" />
+
     <!-- UI streams: screen mirroring (MediaProjection in a foreground service) -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- FOREGROUND_SERVICE_MEDIA_PROJECTION requires API 29+ -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"
+        tools:targetApi="28" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
+        tools:targetApi="29" />
+    <!-- POST_NOTIFICATIONS requires API 33+ -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"
+        tools:targetApi="33" />
 
     <application
         android:label="Muse Gadgets Test"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:usesCleartextTraffic="true"
+        tools:targetApi="28">
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -58,10 +79,17 @@ limitations under the License.
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- UI Capture Service for screen mirroring -->
+        <!-- android:foregroundServiceType="mediaProjection" requires API 29+ -->
+        <!-- Use conditional service declaration via code instead -->
         <service
             android:name=".UiCaptureService"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="mediaProjection"
+            tools:targetApi="29" />
+
+        <!-- Accessibility service for touch back -->
         <service
             android:name=".UiTouchService"
             android:label="@string/ui_touch_label"
@@ -74,5 +102,7 @@ limitations under the License.
                 android:name="android.accessibilityservice"
                 android:resource="@xml/ui_touch_service" />
         </service>
+
     </application>
+
 </manifest>

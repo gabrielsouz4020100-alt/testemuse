@@ -93,14 +93,21 @@ public final class UiCaptureService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Screen mirroring", NotificationManager.IMPORTANCE_LOW));
-        Notification n = new Notification.Builder(this, CHANNEL)
+        if (ApiCompat.isAtLeastQ()) {
+            nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Screen mirroring", NotificationManager.IMPORTANCE_LOW));
+        }
+        Notification.Builder builder = new Notification.Builder(this, CHANNEL)
                 .setContentTitle("Mirroring to your gadget")
                 .setContentText("Muse Gadgets Test is streaming part of your screen")
                 .setSmallIcon(android.R.drawable.ic_menu_view)
-                .setOngoing(true)
-                .build();
-        startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+                .setOngoing(true);
+        Notification n = builder.build();
+        // FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION requires API 29+
+        if (ApiCompat.hasMediaProjectionForegroundService()) {
+            startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+        } else {
+            startForeground(7, n);
+        }
         instance = this;
         int gen = intent != null ? intent.getIntExtra(EXTRA_GEN, -1) : -1;
         if (gen != targetGen || projection != null) {

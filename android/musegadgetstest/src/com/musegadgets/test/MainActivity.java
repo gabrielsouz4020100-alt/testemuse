@@ -193,9 +193,9 @@ public final class MainActivity extends Activity
         readExtras(getIntent());
         importProofKeyFile(getIntent());
         /* Edge to edge, dark: AppScreen pads the app bar and tab bar by the system bars. */
-        getWindow().setDecorFitsSystemWindows(false);
-        getWindow().setStatusBarColor(Color.TRANSPARENT);
-        getWindow().setNavigationBarColor(Ui.NAV);
+        ApiCompat.setDecorFitsSystemWindows(getWindow(), false);
+        ApiCompat.setStatusBarColor(getWindow(), Color.TRANSPARENT);
+        ApiCompat.setNavigationBarColor(getWindow(), Ui.NAV);
         android.content.SharedPreferences up = getSharedPreferences(PREFS, MODE_PRIVATE);
         if (!getIntent().hasExtra("front")) {
             front = up.getBoolean(PREF_FRONT, false);
@@ -233,7 +233,23 @@ public final class MainActivity extends Activity
             @Override
             public void onSurfaceTextureUpdated(SurfaceTexture st) {}
         });
-        String[] perms = {Manifest.permission.CAMERA};   /* Nearby devices: when the BLE link starts */
+        // Build permission list based on API level
+        java.util.List<String> permsList = new java.util.ArrayList<>();
+        permsList.add(Manifest.permission.CAMERA);
+        permsList.add(Manifest.permission.RECORD_AUDIO);
+        // BLE permissions: API 31+ needs BLUETOOTH_SCAN/CONNECT, older needs BLUETOOTH/ADMIN
+        if (ApiCompat.needsBlePermissions()) {
+            permsList.add(Manifest.permission.BLUETOOTH_SCAN);
+            permsList.add(Manifest.permission.BLUETOOTH_CONNECT);
+        } else if (ApiCompat.needsLegacyBluetoothPermissions()) {
+            permsList.add(Manifest.permission.BLUETOOTH);
+            permsList.add(Manifest.permission.BLUETOOTH_ADMIN);
+        }
+        // POST_NOTIFICATIONS for API 33+
+        if (ApiCompat.needsPostNotificationsPermission()) {
+            permsList.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        String[] perms = permsList.toArray(new String[0]);
         boolean all = true;
         for (String p : perms) {
             all &= checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED;
@@ -1256,7 +1272,7 @@ public final class MainActivity extends Activity
 
     private void startLink() {
         if (ble && !GadgetLink.permitted(this)) {
-            requestPermissions(GadgetLink.PERMISSIONS, REQ_BLUETOOTH);
+            requestPermissions(GadgetLink.blePermissions(), REQ_BLUETOOTH);
         }
         linkStarted = true;
         link.start();

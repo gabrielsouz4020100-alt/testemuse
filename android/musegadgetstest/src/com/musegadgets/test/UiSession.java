@@ -234,9 +234,14 @@ final class UiSession {
             }), g);
             MediaProjectionManager mpm = act.getSystemService(MediaProjectionManager.class);
             /* The whole screen: touches map to its coordinates (a single shared app has others). */
-            act.startActivityForResult(android.os.Build.VERSION.SDK_INT >= 34
-                    ? mpm.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
-                    : mpm.createScreenCaptureIntent(), REQ_PROJECTION);
+            Intent captureIntent;
+            if (ApiCompat.hasMediaProjectionConfig()) {
+                captureIntent = mpm.createScreenCaptureIntent(
+                    android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay());
+            } else {
+                captureIntent = mpm.createScreenCaptureIntent();
+            }
+            act.startActivityForResult(captureIntent, REQ_PROJECTION);
         }
         GadgetLink g = link instanceof GadgetLink ? (GadgetLink) link : null;
         if (g != null && c.touch && !dry) {
@@ -352,7 +357,7 @@ final class UiSession {
                 android.view.Choreographer.getInstance().postFrameCallback(this);
             } else {
                 pulsing = false;
-                if (android.os.Build.VERSION.SDK_INT >= 35) {
+                if (ApiCompat.hasViewFrameRateCategories()) {
                     v.setRequestedFrameRate(android.view.View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT);
                 }
             }
@@ -368,7 +373,7 @@ final class UiSession {
             pulseUntilNs = System.nanoTime() + PULSE_NS;
             if (!pulsing) {
                 pulsing = true;
-                if (android.os.Build.VERSION.SDK_INT >= 35) {
+                if (ApiCompat.hasViewFrameRateCategories()) {
                     v.setRequestedFrameRate(android.view.View.REQUESTED_FRAME_RATE_CATEGORY_HIGH);
                 }
                 v.invalidate();

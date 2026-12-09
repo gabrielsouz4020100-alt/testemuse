@@ -477,12 +477,20 @@ final class GadgetLink extends VideoLink {
         return false;
     }
 
-    static final String[] PERMISSIONS = {android.Manifest.permission.BLUETOOTH_SCAN,
-            android.Manifest.permission.BLUETOOTH_CONNECT};
+    // BLE permissions depend on API level: API 31+ uses BLUETOOTH_SCAN/CONNECT, older uses BLUETOOTH/ADMIN
+    static String[] blePermissions() {
+        if (ApiCompat.needsBlePermissions()) {
+            return new String[]{android.Manifest.permission.BLUETOOTH_SCAN,
+                    android.Manifest.permission.BLUETOOTH_CONNECT};
+        } else {
+            return new String[]{android.Manifest.permission.BLUETOOTH,
+                    android.Manifest.permission.BLUETOOTH_ADMIN};
+        }
+    }
 
     /** Nearby devices (scan and connect) is granted. */
     static boolean permitted(Context ctx) {
-        for (String p : PERMISSIONS) {
+        for (String p : blePermissions()) {
             if (ctx.checkSelfPermission(p) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 return false;
             }
