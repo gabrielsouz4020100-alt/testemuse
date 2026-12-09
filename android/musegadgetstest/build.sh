@@ -62,7 +62,7 @@ assets=()
 # (a test build, like Gradle's debug variant).
 # APP_ID (and APP_LABEL) install a second copy beside the usual one, e.g.
 # APP_ID=com.musegadgets.test.ui APP_LABEL="MG Test (UI)".
-sed -e 's|<manifest xmlns:android="http://schemas.android.com/apk/res/android">|<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.musegadgets.test">|' \
+sed -e 's|<manifest |<manifest package="com.musegadgets.test" |' \
     -e "s|android:label=\"Muse Gadgets Test\"|android:label=\"${APP_LABEL:-Muse Gadgets Test}\"|" \
     "$here/AndroidManifest.xml" > "$out/AndroidManifest.xml"
 
