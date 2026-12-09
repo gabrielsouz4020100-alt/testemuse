@@ -99,6 +99,12 @@ if [ "$native_added" = true ]; then
 fi
 
 "$bt/zipalign" -f -p 4 "$out/base.apk" "$out/aligned.apk"
+if [ ! -f "$HOME/.android/debug.keystore" ]; then
+    mkdir -p "$HOME/.android"
+    keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" \
+        -storepass android -alias androiddebugkey -keypass android \
+        -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+fi
 "$bt/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android \
     --out "$out/MuseGadgetsTest.apk" "$out/aligned.apk"
 
