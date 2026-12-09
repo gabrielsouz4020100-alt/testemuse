@@ -56,7 +56,7 @@ if (x264So32.exists()) {
 
 android {
     namespace = "com.musegadgets.test"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.musegadgets.test"
@@ -87,11 +87,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_1_8
     }
 
-    // Kotlin not used in main app, but if added:
-    kotlinOptions {
-        jvmTarget = "1.8"
-    }
-
     buildTypes {
         release {
             // Sample app: signed with debug key so release build installs.
@@ -102,11 +97,11 @@ android {
     lint {
         checkReleaseBuilds = false
         // Disable lint checks that fail on older API usage
-        disable("NewApi", "UnusedResources", "ExtraTranslation")
+        disable += listOf("NewApi", "UnusedResources", "ExtraTranslation")
     }
 
     // Packaging options for native libraries
-    packagingOptions {
+    packaging {
         jniLibs {
             useLegacyPackaging = true
         }

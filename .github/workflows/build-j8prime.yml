@@ -5,6 +5,7 @@ on:
     branches: [main, master]
     paths:
       - 'android/musegadgetstest/**'
+      - '.github/workflows/build-j8prime.yml'
   workflow_dispatch:  # permite rodar manualmente na aba Actions
 
 permissions:
@@ -33,7 +34,7 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: latest
-          packages: 'platform-tools platforms;android-34 build-tools;34.0.0 ndk;26.2.11394342'
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
 
       - name: Cache Gradle wrapper
         uses: actions/cache@v4
@@ -52,44 +53,38 @@ jobs:
         run: |
           ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Verify APK architectures
+      - name: Check APK Android version
         run: |
-          APK="android/musegadgetstest/app/build/outputs/apk/debug/app-debug.apk"
-          echo "=== APK info ==="
-          aapt dump badging "$APK" | grep -E "package|sdkVersion|native-code"
-          echo "=== Native libs ==="
-          unzip -l "$APK" | grep -E "lib/(armeabi-v7a|arm64-v8a)/"
+          APK=$(find android/musegadgetstest/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$APK"
+          BADGING=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")
+          grep -Fx "sdkVersion:'27'" <<< "$BADGING"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$APK"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: MuseGadgetsTest-J8Prime-debug
-          path: android/musegadgetstest/app/build/outputs/apk/debug/app-debug.apk
+          path: android/musegadgetstest/build/outputs/apk/debug/*.apk
           retention-days: 30
           if-no-files-found: error
 
-      - name: Upload build script APK (alternative)
-        if: always()
+      - name: Build signed APK with build.sh
+        if: failure()
+        id: build-sh
+        working-directory: android/musegadgetstest
         run: |
-          # Também testa o build.sh sem Gradle (mais rápido, sem daemon)
-          cd android/musegadgetstest
-          export ANDROID_HOME=$ANDROID_SDK_ROOT
-          ./build.sh 2>&1 | tail -20
-          if [ -f MuseGadgetsTest.apk ]; then
-            mkdir -p ../build-sh-output
-            cp MuseGadgetsTest.apk ../build-sh-output/
-            echo "build.sh APK gerado com sucesso"
-          fi
-        shell: bash
+          OUT="$RUNNER_TEMP/muse-j8-build" ./build.sh
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$RUNNER_TEMP/muse-j8-build/MuseGadgetsTest.apk"
 
       - name: Upload build.sh APK
-        if: always()
+        if: always() && steps.build-sh.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: MuseGadgetsTest-J8Prime-buildsh
-          path: build-sh-output/MuseGadgetsTest.apk
+          path: ${{ runner.temp }}/muse-j8-build/MuseGadgetsTest.apk
           retention-days: 30
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   # Job opcional: build de release assinado (precisa keystore)
   # release:
