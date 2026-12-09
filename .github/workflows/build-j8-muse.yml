@@ -1,0 +1,36 @@
+name: Build Muse J8 Pairing
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/j8muse/**'
+      - '.github/workflows/build-j8-muse.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: latest
+          packages: 'platforms;android-36 build-tools;35.0.0 ndk;26.2.11394342 cmake;3.22.1'
+      - name: Build and verify the diagnostic APK
+        run: |
+          bash android/musegadgetstest/gradlew -p android/j8muse assembleDebug --no-daemon
+          apk=$(find android/j8muse/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          cp "$apk" "$RUNNER_TEMP/Muse-Gadget-J8-Pareamento.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Muse-Gadget-J8-Pareamento
+          path: ${{ runner.temp }}/Muse-Gadget-J8-Pareamento.apk
+          if-no-files-found: error
