@@ -30,6 +30,7 @@ public final class MainActivity extends Activity implements LinkCore.Platform {
     private TextView status;
     private EditText token;
     private Button confirm;
+    private String deviceName = "MuseGadget-J8";
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (core == 0) return;
@@ -74,6 +75,12 @@ public final class MainActivity extends Activity implements LinkCore.Platform {
         setContentView(page);
     }
 
+    /** "MuseGadget-" + last 3 identity bytes, uppercase hex (mgls_format_name). */
+    private static String formatName(byte[] id) {
+        return String.format(java.util.Locale.US, "MuseGadget-%02X%02X%02X",
+                id[3] & 0xff, id[4] & 0xff, id[5] & 0xff);
+    }
+
     private byte[] identity() {
         android.content.SharedPreferences prefs = getSharedPreferences("device", MODE_PRIVATE);
         String saved = prefs.getString("id", null);
@@ -100,7 +107,11 @@ public final class MainActivity extends Activity implements LinkCore.Platform {
         }
         byte[] secret = value.getBytes(StandardCharsets.US_ASCII);
         try {
-            core = LinkCore.create(this, identity(), secret);
+            byte[] idBytes = identity();
+            deviceName = formatName(idBytes);
+            // GAP name the phone lists in Add Device; also sent in scan response.
+            try { adapter.setName(deviceName); } catch (RuntimeException ignored) { }
+            core = LinkCore.create(this, idBytes, secret);
             if (core == 0) throw new IllegalStateException("pairing core");
             token.setText("");
             server = manager.openGattServer(this, callbacks(generation));
@@ -202,16 +213,20 @@ public final class MainActivity extends Activity implements LinkCore.Platform {
     private void announce(int current) {
         advertisement = new AdvertiseCallback() {
             @Override public void onStartSuccess(AdvertiseSettings settings) {
-                if (current == generation) status.setText("No iPhone, abra Muse → Settings → Devices → Add Device.");
+                if (current == generation) status.setText("Anunciando como " + deviceName
+                        + ". No iPhone, abra Muse → Settings → Devices → Add Device.");
             }
             @Override public void onStartFailure(int result) {
                 if (current == generation) fail("Falha ao anunciar o Muse pelo Bluetooth. Código: " + result);
             }
         };
         try {
+            // Legacy adv carries UUID+flags (incl. 0x02 gadget / 0x01 set-up);
+            // name goes in the scan response, where the Muse app looks for it.
             advertiser.startAdvertising(new AdvertiseSettings.Builder().setConnectable(true).build(),
                     new AdvertiseData.Builder().addServiceUuid(new ParcelUuid(SERVICE))
                     .addManufacturerData(0xffff, new byte[]{(byte)(store.exists() ? 3 : 2)}).build(),
+                    new AdvertiseData.Builder().setIncludeDeviceName(true).build(),
                     advertisement);
         } catch (RuntimeException error) { fail("Não foi possível iniciar o anúncio Bluetooth."); }
     }
@@ -260,5 +275,8 @@ public final class MainActivity extends Activity implements LinkCore.Platform {
         subscribed = sending = false;
         confirm.setEnabled(false);
     }
-    @Override protected void onStop() { close(); super.onStop(); }
+    // Screen lock / backgrounding must NOT kill the advertiser mid-pairing.
+    // Cleanup only when the activity is actually destroyed; the user-visible
+    // stop path is the "Fechar pareamento" button.
+    @Override protected void onDestroy() { close(); super.onDestroy(); }
 }

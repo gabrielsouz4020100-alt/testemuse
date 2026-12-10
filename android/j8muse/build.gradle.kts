@@ -8,8 +8,8 @@ android {
         applicationId = "com.musegadgets.j8"
         minSdk = 27
         targetSdk = 28
-        versionCode = 1
-        versionName = "0.1-pairing"
+        versionCode = 2
+        versionName = "0.2-pairing-name"
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
     }
     externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
