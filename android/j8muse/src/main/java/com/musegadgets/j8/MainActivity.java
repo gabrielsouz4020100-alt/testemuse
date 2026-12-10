@@ -210,8 +210,46 @@ public final class MainActivity extends Activity implements LinkCore.Platform {
                 result == BluetoothGatt.GATT_SUCCESS ? Arrays.copyOfRange(value, offset, value.length) : null);
     }
 
+    // Legacy advertising fits one 128-bit UUID (31 B). The J8's stack drops
+    // the combined adv+scan-response, so alternate two short packets every
+    // ADV_TURN_MS like the ESP32 reference (ble_server.c ADV_TURN_MS):
+    //   A: flags + service UUID + manufacturer FFFF flags (0x02 / 0x03)
+    //   B: flags + complete local name MuseGadget-XXXXXX
+    // Scanners merge both, so the phone sees name + service + flags together.
+    private static final long ADV_TURN_MS = 1500;
+    private final Runnable advTurn = new Runnable() {
+        @Override public void run() {
+            if (advertiser == null || advertisement == null || core == 0) return;
+            advNamed = !advNamed;
+            restartAdvertising(advNamed);
+            handler.postDelayed(this, ADV_TURN_MS);
+        }
+    };
+    private boolean advNamed;
+    private AdvertiseCallback advCb;
+
+    private void startAdvPacket(boolean named) {
+        AdvertiseSettings settings = new AdvertiseSettings.Builder().setConnectable(true).build();
+        AdvertiseData data;
+        if (named) {
+            data = new AdvertiseData.Builder().setIncludeDeviceName(true).build();
+        } else {
+            data = new AdvertiseData.Builder().addServiceUuid(new ParcelUuid(SERVICE))
+                    .addManufacturerData(0xffff, new byte[]{(byte)(store.exists() ? 3 : 2)}).build();
+        }
+        advertiser.startAdvertising(settings, data, advCb);
+    }
+
+    private void restartAdvertising(boolean named) {
+        if (advertiser == null || advertisement == null) return;
+        try {
+            advertiser.stopAdvertising(advertisement);
+        } catch (RuntimeException ignored) { }
+        startAdvPacket(named);
+    }
+
     private void announce(int current) {
-        advertisement = new AdvertiseCallback() {
+        advCb = new AdvertiseCallback() {
             @Override public void onStartSuccess(AdvertiseSettings settings) {
                 if (current == generation) status.setText("Anunciando como " + deviceName
                         + ". No iPhone, abra Muse → Settings → Devices → Add Device.");
@@ -220,14 +258,11 @@ public final class MainActivity extends Activity implements LinkCore.Platform {
                 if (current == generation) fail("Falha ao anunciar o Muse pelo Bluetooth. Código: " + result);
             }
         };
+        advertisement = advCb;
+        advNamed = false;
         try {
-            // Legacy adv carries UUID+flags (incl. 0x02 gadget / 0x01 set-up);
-            // name goes in the scan response, where the Muse app looks for it.
-            advertiser.startAdvertising(new AdvertiseSettings.Builder().setConnectable(true).build(),
-                    new AdvertiseData.Builder().addServiceUuid(new ParcelUuid(SERVICE))
-                    .addManufacturerData(0xffff, new byte[]{(byte)(store.exists() ? 3 : 2)}).build(),
-                    new AdvertiseData.Builder().setIncludeDeviceName(true).build(),
-                    advertisement);
+            startAdvPacket(false);
+            handler.postDelayed(advTurn, ADV_TURN_MS);
         } catch (RuntimeException error) { fail("Não foi possível iniciar o anúncio Bluetooth."); }
     }
 
@@ -264,6 +299,7 @@ public final class MainActivity extends Activity implements LinkCore.Platform {
     private void close() {
         generation++;
         handler.removeCallbacks(tick);
+        handler.removeCallbacks(advTurn);
         if (advertiser != null && advertisement != null) advertiser.stopAdvertising(advertisement);
         if (server != null) server.close();
         if (core != 0) LinkCore.destroy(core);
